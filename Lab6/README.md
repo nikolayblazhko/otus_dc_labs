@@ -47,8 +47,8 @@
 |         | Eth1  | 10.0.2.5/31    | P2P линк к Spine1         |
 |         | Eth2  | 10.0.2.11/31   | P2P линк к Spine2         |
 | VPC_1   | Eth1  | 172.16.100.2/24 |                          |
-| VPC_2   | Eth1  | 172.16.100.3/24 |                          |
-| VPC_3   | Eth1  | 172.16.200.2/24 |                          |
+| VPC_2   | Eth1  | 172.16.200.4/24 |                          |
+
 
 
 
@@ -501,9 +501,11 @@ no logging console
 ```
 
 
+
+
 !Command: show running-config
-!Running configuration last done at: Sat Jan 31 12:01:04 2026
-!Time: Sat Jan 31 12:01:04 2026
+!Running configuration last done at: Sun Feb 22 08:53:43 2026
+!Time: Sun Feb 22 08:53:43 2026
 
 version 10.5(2) Bios:version  
 hostname leaf1
@@ -534,76 +536,44 @@ rmon event 4 log trap public description WARNING(4) owner PMON@WARNING
 rmon event 5 log trap public description INFORMATION(5) owner PMON@INFO
 
 fabric forwarding anycast-gateway-mac 0001.0001.0001
-vlan 1,10,100,300,3100,3300
-vlan 10
-  vn-segment 10000
+vlan 1,100,300,400,1000
 vlan 100
   name VLAN_Clients
   vn-segment 10100
 vlan 300
   name VLAN_Servers
   vn-segment 10300
-vlan 3100
-  vn-segment 50100
-vlan 3300
-  vn-segment 50300
+vlan 400
+  name L3_VNI_tenant1
+  vn-segment 10400
 
 route-map fabric-rmap permit 10
   match tag 12345 
-vrf context Clients-VRF
-  vni 50100
+vrf context management
+vrf context tenant1
   rd auto
   address-family ipv4 unicast
     route-target both auto
     route-target both auto evpn
-    route-target import 10:100
-    route-target import 10:100 evpn
-    route-target import 30:300
-    route-target import 30:300 evpn
-    route-target export 10:100
-    route-target export 10:100 evpn
-vrf context Servers-VRF
-  vni 50300
-  rd auto
-  address-family ipv4 unicast
-    route-target import 10:100
-    route-target import 10:100 evpn
-    route-target import 30:300
-    route-target import 30:300 evpn
-    route-target export 30:300
-    route-target export 30:300 evpn
-vrf context management
 
 
 interface Vlan1
 
-interface Vlan10
-  no shutdown
-  no ip redirects
-  ip address 192.168.10.1/24
-  fabric forwarding mode anycast-gateway
-
 interface Vlan100
   no shutdown
-  vrf member Clients-VRF
+  vrf member tenant1
   ip address 172.16.100.1/24 tag 12345
   fabric forwarding mode anycast-gateway
 
 interface Vlan300
   no shutdown
-  vrf member Servers-VRF
+  vrf member tenant1
   ip address 172.16.200.1/24 tag 12345
   fabric forwarding mode anycast-gateway
 
-interface Vlan3100
+interface Vlan400
   no shutdown
-  vrf member Clients-VRF
-  no ip redirects
-  ip forward
-
-interface Vlan3300
-  no shutdown
-  vrf member Servers-VRF
+  vrf member tenant1
   no ip redirects
   ip forward
 
@@ -611,18 +581,13 @@ interface nve1
   no shutdown
   host-reachability protocol bgp
   source-interface loopback1
-  member vni 10000
-    ingress-replication protocol bgp
   member vni 10100
     suppress-arp
     mcast-group 239.1.1.100
   member vni 10300
     suppress-arp
     mcast-group 239.1.1.200
-  member vni 30100 associate-vrf
-  member vni 30300 associate-vrf
-  member vni 50100 associate-vrf
-  member vni 50300 associate-vrf
+  member vni 10400 associate-vrf
 
 interface Ethernet1/1
   description p2p-spine1
@@ -798,16 +763,10 @@ router bgp 65000
     inherit peer SPINE
   neighbor 10.0.1.2
     inherit peer SPINE
-  vrf Clients-VRF
-    address-family ipv4 unicast
-      redistribute direct route-map fabric-rmap
-  vrf Servers-VRF
+  vrf tenant1
     address-family ipv4 unicast
       redistribute direct route-map fabric-rmap
 evpn
-  vni 10000 l2
-    route-target import auto
-    route-target export auto
   vni 10100 l2
     rd auto
     route-target import auto
@@ -824,6 +783,7 @@ evpn
 !end
 
 
+
 ```
 
 ### Конфигурация Leaf2:
@@ -831,9 +791,11 @@ evpn
 ```
 
 
+
+
 !Command: show running-config
-!Running configuration last done at: Sat Jan 31 12:01:27 2026
-!Time: Sat Jan 31 12:01:27 2026
+!Running configuration last done at: Sun Feb 22 09:05:41 2026
+!Time: Sun Feb 22 09:05:41 2026
 
 version 10.5(2) Bios:version  
 hostname leaf2
@@ -864,75 +826,44 @@ rmon event 4 log trap public description WARNING(4) owner PMON@WARNING
 rmon event 5 log trap public description INFORMATION(5) owner PMON@INFO
 
 fabric forwarding anycast-gateway-mac 0001.0001.0001
-vlan 1,10,100,300,3100,3300
-vlan 10
-  vn-segment 10000
+vlan 1,100,300,400
 vlan 100
   name VLAN_Clients
   vn-segment 10100
 vlan 300
   name VLAN_Servers
   vn-segment 10300
-vlan 3100
-  vn-segment 50100
-vlan 3300
-  vn-segment 50300
+vlan 400
+  name L3_VNI_tenant1
+  vn-segment 10400
 
 route-map fabric-rmap permit 10
   match tag 12345 
-vrf context Clients-VRF
-  vni 50100
+vrf context management
+vrf context tenant1
   rd auto
   address-family ipv4 unicast
     route-target both auto
     route-target both auto evpn
-    route-target import 10:100
-    route-target import 10:100 evpn
-    route-target import 30:300
-    route-target import 30:300 evpn
-    route-target export 10:100
-    route-target export 10:100 evpn
-vrf context Servers-VRF
-  vni 50300
-  rd auto
-  address-family ipv4 unicast
-    route-target import 10:100
-    route-target import 10:100 evpn
-    route-target import 30:300
-    route-target import 30:300 evpn
-    route-target export 30:300
-    route-target export 30:300 evpn
-vrf context management
 
 
 interface Vlan1
 
-interface Vlan10
-  no shutdown
-  ip address 192.168.10.1/24
-  fabric forwarding mode anycast-gateway
-
 interface Vlan100
   no shutdown
-  vrf member Clients-VRF
+  vrf member tenant1
   ip address 172.16.100.1/24 tag 12345
   fabric forwarding mode anycast-gateway
 
 interface Vlan300
   no shutdown
-  vrf member Servers-VRF
+  vrf member tenant1
   ip address 172.16.200.1/24 tag 12345
   fabric forwarding mode anycast-gateway
 
-interface Vlan3100
+interface Vlan400
   no shutdown
-  vrf member Clients-VRF
-  no ip redirects
-  ip forward
-
-interface Vlan3300
-  no shutdown
-  vrf member Servers-VRF
+  vrf member tenant1
   no ip redirects
   ip forward
 
@@ -940,19 +871,13 @@ interface nve1
   no shutdown
   host-reachability protocol bgp
   source-interface loopback1
-  member vni 10000
-    suppress-arp
-    ingress-replication protocol bgp
   member vni 10100
     suppress-arp
     mcast-group 239.1.1.100
   member vni 10300
     suppress-arp
     mcast-group 239.1.1.200
-  member vni 30100 associate-vrf
-  member vni 30300 associate-vrf
-  member vni 50100 associate-vrf
-  member vni 50300 associate-vrf
+  member vni 10400 associate-vrf
 
 interface Ethernet1/1
   description p2p-spine1
@@ -974,7 +899,7 @@ interface Ethernet1/2
 
 interface Ethernet1/3
   description PC-2
-  switchport access vlan 100
+  switchport access vlan 300
 
 interface Ethernet1/4
 
@@ -1129,16 +1054,11 @@ router bgp 65000
     inherit peer SPINE
   neighbor 10.0.1.2
     inherit peer SPINE
-  vrf Clients-VRF
+  vrf tenant1
     address-family ipv4 unicast
-      redistribute direct route-map fabric-rmap
-  vrf Servers-VRF
-    address-family ipv4 unicast
+      advertise l2vpn evpn
       redistribute direct route-map fabric-rmap
 evpn
-  vni 10000 l2
-    route-target import auto
-    route-target export auto
   vni 10100 l2
     rd auto
     route-target import auto
@@ -1155,11 +1075,13 @@ evpn
 !end
 
 
+
 ```
 
 ### Конфигурация Leaf3:
 
 ```
+
 
 
 
@@ -1487,6 +1409,8 @@ evpn
 !end
 
 
+
+
 ```
 
 ### Проверка:
@@ -1506,26 +1430,15 @@ evpn
     ![Схема3](images/type5_leaf3.png)
 
 2. Проверка доступности между VPC:
-   2.1. с VPC_1 на VPC3:
+   2.1. с VPC_1 на VPC2:
 
     ![Схема6](images/ping_vpc1-vpc3.png)
 
    2.2. с VPC_3 на VPC1:
 
-    ![Схема7](images/ping_vpc3-vpc1.png)
+    ![Схема7](images/ping pc1-pc2.png)
 
-3. Таблицы mac адресов:
-   3.1. Leaf1:
 
-     ![Схема8](images/show_mac_leaf1.png)
-
-   3.2. Leaf2:
-
-     ![Схема9](images/show_mac_leaf2.png)
-
-   3.3. Leaf3:
-
-      ![Схема10](images/show_mac_leaf3.png)
 
 
 
